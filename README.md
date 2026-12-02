@@ -4,7 +4,7 @@
 
 Este repositorio contiene el diseño físico modularizado en archivos `.pgsql` de la base de datos relacional PostgreSQL (Supabase) del sistema de e-commerce. Incluye tipos enumerados, funciones, tablas, índices, triggers y vistas públicas; no contiene un instalador maestro.
 
-> **Nota importante para evaluación:** La base de datos ya se encuentra desplegada y poblada de forma remota en Supabase. Su esquema fue validado contra el backend Spring Boot mediante `spring.jpa.hibernate.ddl-auto=validate`. Por lo tanto, **no es necesario instalar PostgreSQL local ni ejecutar scripts DDL manualmente para levantar y probar el sistema**. Los scripts de este repositorio documentan y versionan el diseño, no son un paso necesario del flujo de ejecución habitual.
+> **Cierre de la entrega académica:** La instancia original de Supabase fue liberada al finalizar el proyecto. El estado completo de la base —estructura y datos de prueba— quedó respaldado en [`backup_supabase_2026-12/`](./backup_supabase_2026-12/). El esquema había sido validado contra el backend Spring Boot mediante `spring.jpa.hibernate.ddl-auto=validate`. Para volver a levantar la base en otro entorno, restaurá los dos archivos del respaldo siguiendo la sección 4.
 
 | Componente | Repositorio |
 |---|---|
@@ -266,9 +266,38 @@ Todos son `FOR EACH ROW`.
 
 Se usan índices parciales para acotar entradas a filas operativas o casos consultados: `WHERE row_status <> 'DELETED'` en unicidad de email/color; `WHERE row_status IN ('ACTIVE', 'INACTIVE')` para catálogo y SKU/talle; `WHERE is_revoked = FALSE` para sesiones activas; `WHERE consumed_at IS NULL` para tokens vigentes; y `WHERE fiscal_rejection = TRUE` o `mp_payment_id IS NOT NULL` para búsquedas puntuales de ventas. Hay índices compuestos para consultas por entidad y fecha, índices sobre expresiones como `LOWER(email)`, un índice GIN para `postal_codes JSONB` y unicidad compuesta para comprobantes fiscales e imágenes principales.
 
-## 4. Orden de ejecución desde cero e inserción manual de datos
+## 4. Restauración desde respaldo, orden de ejecución e inserción manual de datos
 
-> Estos pasos son una referencia de dependencias para un entorno nuevo; no son necesarios para levantar y probar el sistema desplegado en Supabase descrito en la sección 1. No ejecutar sobre una base existente sin evaluar previamente el impacto.
+### Restaurar el respaldo completo
+
+El respaldo de [`backup_supabase_2026-12/`](./backup_supabase_2026-12/) contiene:
+
+1. [`01_schema.sql`](./backup_supabase_2026-12/01_schema.sql) (~80 KB): esquema `public` completo, con 14 tipos ENUM, 18 tablas, 6 funciones, 13 triggers, 2 vistas, índices y restricciones.
+2. [`02_seed_data.sql`](./backup_supabase_2026-12/02_seed_data.sql) (~1001 KB): 1.789 sentencias `INSERT` para `color`, `product`, `users` y `variant`, y 10 ajustes de secuencias (`setval`).
+
+Los dumps se generaron desde PostgreSQL 17.11 con el cliente `pg_dump` 18.6 e incluyen directivas propias de `psql`, como `\restrict`. **Restauralos con `psql`; no pegues estos archivos en el SQL Editor web de Supabase.** Ejecutá primero el esquema y luego los datos, sobre una base de datos vacía. Los siguientes comandos se ejecutan desde la raíz del repositorio `e_commerce_db`.
+
+#### PostgreSQL local o Docker
+
+Para Docker, el puerto de PostgreSQL debe estar publicado en `localhost:5432` y la base `e_commerce_db` debe existir y estar vacía.
+
+```bash
+psql -h localhost -U postgres -d e_commerce_db -f backup_supabase_2026-12/01_schema.sql
+psql -h localhost -U postgres -d e_commerce_db -f backup_supabase_2026-12/02_seed_data.sql
+```
+
+#### Proyecto nuevo de Supabase
+
+Usá la cadena de conexión **Session Pooler** del proyecto nuevo, reemplazando `[PROJECT-REF]`, `[PASSWORD]` y `[REGION]` por los valores de Supabase. Si la contraseña contiene caracteres especiales, codificalos para URL.
+
+```bash
+psql "postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres" -f backup_supabase_2026-12/01_schema.sql
+psql "postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres" -f backup_supabase_2026-12/02_seed_data.sql
+```
+
+### Scripts modulares `.pgsql` (referencia de estructura)
+
+Los archivos `.pgsql` siguen disponibles como documentación modular y alternativa para construir el esquema manualmente; no son necesarios para restaurar el respaldo completo. No los ejecutes encima de una base existente sin evaluar previamente el impacto.
 
 Los 14 archivos de enums son independientes. Este orden topológico enumera los 36 archivos `.pgsql` una sola vez. Antes de ejecutar `tables/user/users.pgsql`, ejecutar `CREATE EXTENSION IF NOT EXISTS pgcrypto;`: esa extensión no tiene archivo modular propio y su sentencia también aparece dentro de `users.pgsql`.
 
