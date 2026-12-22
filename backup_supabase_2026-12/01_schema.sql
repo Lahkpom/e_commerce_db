@@ -648,6 +648,7 @@ CREATE TABLE public.fiscal_receipt (
     total_amount numeric(12,2) NOT NULL,
     net_amount numeric(12,2) NOT NULL,
     qr_payload text NOT NULL,
+    pdf_storage_path character varying(500),
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     created_by uuid
 );
@@ -2207,6 +2208,13 @@ CREATE INDEX idx_fiscal_receipt_cae ON public.fiscal_receipt USING btree (cae);
 --
 
 CREATE INDEX idx_fiscal_receipt_dates ON public.fiscal_receipt USING btree (issue_date);
+
+
+--
+-- Name: idx_fiscal_receipt_pending_pdf; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_fiscal_receipt_pending_pdf ON public.fiscal_receipt USING btree (created_at) WHERE (pdf_storage_path IS NULL);
 
 
 --

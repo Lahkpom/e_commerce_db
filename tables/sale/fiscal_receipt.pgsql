@@ -21,6 +21,7 @@ CREATE TABLE fiscal_receipt (
     
     -- Código para renderizar QR de ARCA (según RG 4291/2018)
     qr_payload TEXT NOT NULL,
+    pdf_storage_path VARCHAR(500) NULL,
     
     -- Auditoría legal y de auditor
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -35,3 +36,6 @@ CREATE INDEX idx_fiscal_receipt_sale    ON fiscal_receipt(sale_id);
 CREATE INDEX idx_fiscal_receipt_return  ON fiscal_receipt(return_id);
 CREATE INDEX idx_fiscal_receipt_cae     ON fiscal_receipt(cae);
 CREATE INDEX idx_fiscal_receipt_dates   ON fiscal_receipt(issue_date);
+CREATE INDEX idx_fiscal_receipt_pending_pdf
+    ON fiscal_receipt (created_at)
+    WHERE pdf_storage_path IS NULL;

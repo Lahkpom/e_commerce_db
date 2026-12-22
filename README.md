@@ -6,6 +6,8 @@ Este repositorio contiene el diseño físico modularizado en archivos `.pgsql` d
 
 > **Cierre de la entrega académica:** La instancia original de Supabase fue liberada al finalizar el proyecto. El estado completo de la base —estructura y datos de prueba— quedó respaldado en [`backup_supabase_2026-12/`](./backup_supabase_2026-12/). El esquema había sido validado contra el backend Spring Boot mediante `spring.jpa.hibernate.ddl-auto=validate`. Para volver a levantar la base en otro entorno, restaurá los dos archivos del respaldo siguiendo la sección 4.
 
+> El esquema incluye `fiscal_receipt.pdf_storage_path` para guardar la key del comprobante PDF en el bucket privado de Cloudflare R2; la base no depende de `storage.*` de Supabase.
+
 | Componente | Repositorio |
 |---|---|
 | Backend Spring Boot | [e_commerce_back](https://github.com/Lahkpom/e_commerce_back) |
