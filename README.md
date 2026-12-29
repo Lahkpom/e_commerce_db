@@ -292,8 +292,8 @@ Los UUID de dominio anteriores usan `uuidv7()`. `user_session.session_id`, `user
 
 El directorio [`backup_supabase_2026-12/`](./backup_supabase_2026-12/) conserva los dumps históricos:
 
-1. [`01_schema.pgsq`](./backup_supabase_2026-12/01_schema.pgsq): esquema completo respaldado.
-2. [`02_seed_data.pgsq`](./backup_supabase_2026-12/02_seed_data.pgsq): datos de prueba y ajustes de secuencias.
+1. [`01_schema.pgsql`](./backup_supabase_2026-12/01_schema.pgsql): esquema completo respaldado.
+2. [`02_seed_data.pgsql`](./backup_supabase_2026-12/02_seed_data.pgsql): datos de prueba y ajustes de secuencias.
 
 Los dumps se generaron desde PostgreSQL 17.11 con cliente `pg_dump` 18.6. Para nuevas instalaciones se recomiendan los instaladores separados de la sección anterior; el respaldo histórico puede contener una versión anterior del esquema y de los datos.
 
