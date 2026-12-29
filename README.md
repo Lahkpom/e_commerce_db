@@ -2,9 +2,9 @@
 
 ## 1. Descripción general y contexto de despliegue (Supabase / PostgreSQL)
 
-Este repositorio contiene el diseño físico modularizado en archivos `.pgsql` de la base de datos relacional PostgreSQL (Supabase) del sistema de e-commerce. Incluye tipos enumerados, funciones, tablas, índices, triggers y vistas públicas; no contiene un instalador maestro.
+Este repositorio contiene el diseño físico modularizado en archivos `.pgsql` de la base de datos relacional PostgreSQL del sistema de e-commerce. Incluye tipos enumerados, funciones, tablas, índices, triggers y vistas públicas, junto con instaladores separados para la estructura y los datos mock.
 
-> **Cierre de la entrega académica:** La instancia original de Supabase fue liberada al finalizar el proyecto. El estado completo de la base —estructura y datos de prueba— quedó respaldado en [`backup_supabase_2026-12/`](./backup_supabase_2026-12/). El esquema había sido validado contra el backend Spring Boot mediante `spring.jpa.hibernate.ddl-auto=validate`. Para volver a levantar la base en otro entorno, restaurá los dos archivos del respaldo siguiendo la sección 4.
+> **Cierre de la entrega académica:** La instancia original de Supabase fue liberada al finalizar el proyecto. El estado completo de la base —estructura y datos de prueba— también quedó respaldado en [`backup_supabase_2026-12/`](./backup_supabase_2026-12/). El esquema había sido validado contra el backend Spring Boot mediante `spring.jpa.hibernate.ddl-auto=validate`.
 
 > El esquema incluye `fiscal_receipt.pdf_storage_path` para guardar la key del comprobante PDF en el bucket privado de Cloudflare R2; la base no depende de `storage.*` de Supabase.
 
@@ -175,13 +175,13 @@ Los literales son exactos y sensibles a mayúsculas/minúsculas.
 | `fiscal_receipt_type` | `FACTURA_C`, `NOTA_DEBITO_C`, `NOTA_CREDITO_C` |
 | `tax_id_type` | `DNI`, `CUIL`, `CUIT`, `PASAPORTE` |
 
-No se declara ningún `DOMAIN`. `pgcrypto` es la única extensión PostgreSQL mencionada en los scripts. `gen_random_uuid()` se usa como default en IDs UUID.
+No se declara ningún `DOMAIN`. Los IDs UUID de dominio (`users.user_id`, `product.product_id`, `sale.sale_id`, `sale_return.return_id` y `fiscal_receipt.fiscal_receipt_id`) usan `uuidv7()` nativo de PostgreSQL 18. Los IDs de sesión y tokens de seguimiento público conservan `gen_random_uuid()` (v4).
 
 ### Identidad y seguridad
 
 | Tabla | PK | Relaciones y reglas principales | Índices explícitos |
 |---|---|---|---|
-| `users` | `user_id UUID DEFAULT gen_random_uuid()` | Rol `enum_user_role` por defecto `CUSTOMER`; email validado por regex; contador de intentos `failed_login_attempts >= 0`; `password_expires_at` expira a 180 días; estado lógico `row_status`. `user_password` almacena el hash proporcionado, no transforma texto automáticamente. | `uk_user_email_not_deleted`: único sobre `LOWER(user_email)` mientras `row_status <> 'DELETED'`; `idx_users_role_status`; `idx_users_tax_id`. |
+| `users` | `user_id UUID DEFAULT uuidv7()` | Rol `enum_user_role` por defecto `CUSTOMER`; email validado por regex; contador de intentos `failed_login_attempts >= 0`; `password_expires_at` expira a 180 días; estado lógico `row_status`. `user_password` almacena el hash proporcionado, no transforma texto automáticamente. | `uk_user_email_not_deleted`: único sobre `LOWER(user_email)` mientras `row_status <> 'DELETED'`; `idx_users_role_status`; `idx_users_tax_id`. |
 | `user_session` | `session_id UUID DEFAULT gen_random_uuid()` | `user_id -> users ON DELETE CASCADE`; `refresh_token_hash` es único; tiene expiración, revocación, última actividad e IP. `replaced_by_session_id` no es FK. | `idx_user_session_lookup` (`user_id`) y `idx_user_session_token_active` (`refresh_token_hash`), ambos parciales `WHERE is_revoked = FALSE`. |
 | `user_security_tokens` | `token_id UUID DEFAULT gen_random_uuid()` | `user_id -> users ON DELETE CASCADE`; `token_hash` único; tipo, vencimiento y consumo del token. | `idx_sec_tokens_lookup` sobre `token_hash`, `WHERE consumed_at IS NULL`. |
 | `user_login_log` | `log_id BIGINT GENERATED ALWAYS AS IDENTITY` | `user_id -> users ON DELETE SET NULL`; el email intentado permanece aunque el usuario no exista. Registra éxito/fallo, IP, agente y fecha. | `idx_login_log_user`, `idx_login_log_ip`; `idx_login_log_email_recent` (`LOWER(attempted_email)`, fecha) parcial para fallos. |
@@ -191,7 +191,7 @@ No se declara ningún `DOMAIN`. `pgcrypto` es la única extensión PostgreSQL me
 | Tabla | PK | Relaciones y reglas principales | Índices explícitos |
 |---|---|---|---|
 | `color` | `color_id BIGINT IDENTITY` | `color_code` debe satisfacer `^#[A-Fa-f0-9]{6}$`; `row_status` permite baja lógica. | `uk_color_name_not_deleted` por nombre sin distinguir mayúsculas y `uk_color_code_not_deleted` por código normalizado, ambos parciales `WHERE row_status <> 'DELETED'`. |
-| `product` | `product_id UUID DEFAULT gen_random_uuid()` | Categoría, público objetivo, nombre y descripciones obligatorios; baja lógica por `row_status`. | `uk_product_name_not_deleted` por `LOWER(product_name)` y `idx_product_gender_status` por público/estado, parciales para filas `ACTIVE` o `INACTIVE`. |
+| `product` | `product_id UUID DEFAULT uuidv7()` | Categoría, público objetivo, nombre y descripciones obligatorios; baja lógica por `row_status`. | `uk_product_name_not_deleted` por `LOWER(product_name)` y `idx_product_gender_status` por público/estado, parciales para filas `ACTIVE` o `INACTIVE`. |
 | `variant` | `variant_id BIGINT IDENTITY` | `product_id -> product`; `color_id -> color`; talle `enum_numeric_size`; `variant_price >= 0`; `variant_stock >= 0` (default 0). | `uk_product_color_size_not_deleted` y `uk_variant_sku_not_deleted`, únicos parciales para `ACTIVE`/`INACTIVE`; `idx_variant_product`, `idx_variant_color`, también parciales. |
 | `image` | `image_id BIGINT IDENTITY` | `product_id -> product ON DELETE CASCADE`; `color_id -> color`; URL obligatoria. | `idx_image_product_color`; `uq_image_product_color_primary` único por `(product_id, color_id)` `WHERE is_primary = TRUE`, limita a una imagen principal por producto/color. |
 
@@ -206,10 +206,10 @@ No se declara ningún `DOMAIN`. `pgcrypto` es la única extensión PostgreSQL me
 
 | Tabla | PK | Relaciones y reglas principales | Índices explícitos |
 |---|---|---|---|
-| `sale` | `sale_id UUID DEFAULT gen_random_uuid()` | `user_id -> users ON DELETE SET NULL`; `updated_by -> users ON DELETE SET NULL`; `tracking_token` único para seguimiento; snapshots de contacto/entrega; `sale_total = sale_subtotal - sale_discount_amount + shipping_cost`, con cantidades, subtotal, descuento y costo sujetos a `CHECK`. | `idx_sale_user`, `idx_sale_customer_email` (`LOWER(customer_email)`), `idx_sale_customer_tax_id`, `idx_sale_status`, `idx_sale_payment_status`, `idx_sale_created_at` (`created_at DESC`), `idx_sale_mp_payment` parcial si existe pago MP, `idx_sale_fiscal_rejection` parcial `WHERE fiscal_rejection = TRUE`, `uq_sale_tracking_token`. |
+| `sale` | `sale_id UUID DEFAULT uuidv7()`; `tracking_token UUID DEFAULT gen_random_uuid()` (v4) | `user_id -> users ON DELETE SET NULL`; `updated_by -> users ON DELETE SET NULL`; `tracking_token` único para seguimiento; snapshots de contacto/entrega; `sale_total = sale_subtotal - sale_discount_amount + shipping_cost`, con cantidades, subtotal, descuento y costo sujetos a `CHECK`. | `idx_sale_user`, `idx_sale_customer_email` (`LOWER(customer_email)`), `idx_sale_customer_tax_id`, `idx_sale_status`, `idx_sale_payment_status`, `idx_sale_created_at` (`created_at DESC`), `idx_sale_mp_payment` parcial si existe pago MP, `idx_sale_fiscal_rejection` parcial `WHERE fiscal_rejection = TRUE`, `uq_sale_tracking_token`. |
 | `sale_item` | `sale_item_id BIGINT IDENTITY` | `sale_id -> sale ON DELETE CASCADE`; `variant_id -> variant ON DELETE SET NULL`. Conserva snapshot de producto, descripción, SKU, talle, color, imagen, precio unitario, cantidad y subtotal. El subtotal debe ser precio por cantidad. | `idx_sale_item_sale`; `idx_sale_item_variant`. |
-| `fiscal_receipt` | `fiscal_receipt_id UUID DEFAULT gen_random_uuid()` | FKs a `sale`, opcionalmente `sale_return`, y opcionalmente `users` en `created_by`. Snapshot fiscal de receptor, importes, CAE y QR. | Único `(receipt_type, point_of_sale, receipt_number)`; índices `idx_fiscal_receipt_sale`, `idx_fiscal_receipt_return`, `idx_fiscal_receipt_cae`, `idx_fiscal_receipt_dates` sobre `issue_date`. |
-| `sale_return` | `return_id UUID DEFAULT gen_random_uuid()` | `sale_id -> sale ON DELETE RESTRICT`; `inspected_by -> users ON DELETE SET NULL`; token de seguimiento único; resolución/estado tipificados; reembolso `>= 0`. | `idx_sale_return_sale`, `idx_sale_return_status`, `idx_sale_return_created_at`, `uq_sale_return_tracking`. |
+| `fiscal_receipt` | `fiscal_receipt_id UUID DEFAULT uuidv7()` | FKs a `sale`, opcionalmente `sale_return`, y opcionalmente `users` en `created_by`. Snapshot fiscal de receptor, importes, CAE y QR. | Único `(receipt_type, point_of_sale, receipt_number)`; índices `idx_fiscal_receipt_sale`, `idx_fiscal_receipt_return`, `idx_fiscal_receipt_cae`, `idx_fiscal_receipt_dates` sobre `issue_date`. |
+| `sale_return` | `return_id UUID DEFAULT uuidv7()`; `tracking_token UUID DEFAULT gen_random_uuid()` (v4) | `sale_id -> sale ON DELETE RESTRICT`; `inspected_by -> users ON DELETE SET NULL`; token de seguimiento único; resolución/estado tipificados; reembolso `>= 0`. | `idx_sale_return_sale`, `idx_sale_return_status`, `idx_sale_return_created_at`, `uq_sale_return_tracking`. |
 | `sale_return_item` | `return_item_id BIGINT IDENTITY` | `return_id -> sale_return ON DELETE CASCADE`; `sale_item_id -> sale_item ON DELETE RESTRICT`; cantidad `> 0`; dictamen individual en `restock_approved` y `rejection_reason`; único `(return_id, sale_item_id)`. | `idx_sale_return_item_return`, `idx_sale_return_item_sale_item`, `uq_return_sale_item`. |
 
 ### Auditoría y journals
@@ -268,80 +268,34 @@ Todos son `FOR EACH ROW`.
 
 Se usan índices parciales para acotar entradas a filas operativas o casos consultados: `WHERE row_status <> 'DELETED'` en unicidad de email/color; `WHERE row_status IN ('ACTIVE', 'INACTIVE')` para catálogo y SKU/talle; `WHERE is_revoked = FALSE` para sesiones activas; `WHERE consumed_at IS NULL` para tokens vigentes; y `WHERE fiscal_rejection = TRUE` o `mp_payment_id IS NOT NULL` para búsquedas puntuales de ventas. Hay índices compuestos para consultas por entidad y fecha, índices sobre expresiones como `LOWER(email)`, un índice GIN para `postal_codes JSONB` y unicidad compuesta para comprobantes fiscales e imágenes principales.
 
-## 4. Restauración desde respaldo, orden de ejecución e inserción manual de datos
+## 4. Instalación de la base
 
-### Restaurar el respaldo completo
+Se requiere **PostgreSQL 18 o superior** por el uso nativo de `uuidv7()`. Ejecutá cada etapa por separado y sobre una base vacía, desde el directorio `e_commerce_db/`:
 
-El respaldo de [`backup_supabase_2026-12/`](./backup_supabase_2026-12/) contiene:
+1. Instalar únicamente estructura, enums, funciones, tablas, triggers, índices y vistas:
 
-1. [`01_schema.sql`](./backup_supabase_2026-12/01_schema.sql) (~80 KB): esquema `public` completo, con 14 tipos ENUM, 18 tablas, 6 funciones, 13 triggers, 2 vistas, índices y restricciones.
-2. [`02_seed_data.sql`](./backup_supabase_2026-12/02_seed_data.sql) (~1001 KB): 1.789 sentencias `INSERT` para `color`, `product`, `users` y `variant`, y 10 ajustes de secuencias (`setval`).
+   ```bash
+   psql -h localhost -U postgres -d e_commerce_db -f install.pgsql
+   ```
 
-Los dumps se generaron desde PostgreSQL 17.11 con el cliente `pg_dump` 18.6 e incluyen directivas propias de `psql`, como `\restrict`. **Restauralos con `psql`; no pegues estos archivos en el SQL Editor web de Supabase.** Ejecutá primero el esquema y luego los datos, sobre una base de datos vacía. Los siguientes comandos se ejecutan desde la raíz del repositorio `e_commerce_db`.
+2. Cargar datos mock, después de instalar la estructura:
 
-#### PostgreSQL local o Docker
+   ```bash
+   psql -h localhost -U postgres -d e_commerce_db -f seeds/install_seeds.pgsql
+   ```
 
-Para Docker, el puerto de PostgreSQL debe estar publicado en `localhost:5432` y la base `e_commerce_db` debe existir y estar vacía.
+`install.pgsql` incluye `\set ON_ERROR_STOP on` y carga dependencias en orden topológico. `seeds/install_seeds.pgsql` también detiene la ejecución ante errores y carga usuarios, zonas, catálogo, ventas, comprobantes y devoluciones en ese orden. Los scripts de estructura en `tables/` contienen solo DDL; la carga de datos está aislada en `seeds/`.
 
-```bash
-psql -h localhost -U postgres -d e_commerce_db -f backup_supabase_2026-12/01_schema.sql
-psql -h localhost -U postgres -d e_commerce_db -f backup_supabase_2026-12/02_seed_data.sql
-```
+Los UUID de dominio anteriores usan `uuidv7()`. `user_session.session_id`, `user_security_tokens.token_id`, `sale.tracking_token` y `sale_return.tracking_token` conservan `gen_random_uuid()` (v4).
 
-#### Proyecto nuevo de Supabase
+### Respaldo histórico de Supabase
 
-Usá la cadena de conexión **Session Pooler** del proyecto nuevo, reemplazando `[PROJECT-REF]`, `[PASSWORD]` y `[REGION]` por los valores de Supabase. Si la contraseña contiene caracteres especiales, codificalos para URL.
+El directorio [`backup_supabase_2026-12/`](./backup_supabase_2026-12/) conserva los dumps históricos:
 
-```bash
-psql "postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres" -f backup_supabase_2026-12/01_schema.sql
-psql "postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres" -f backup_supabase_2026-12/02_seed_data.sql
-```
+1. [`01_schema.pgsq`](./backup_supabase_2026-12/01_schema.pgsq): esquema completo respaldado.
+2. [`02_seed_data.pgsq`](./backup_supabase_2026-12/02_seed_data.pgsq): datos de prueba y ajustes de secuencias.
 
-### Scripts modulares `.pgsql` (referencia de estructura)
-
-Los archivos `.pgsql` siguen disponibles como documentación modular y alternativa para construir el esquema manualmente; no son necesarios para restaurar el respaldo completo. No los ejecutes encima de una base existente sin evaluar previamente el impacto.
-
-Los 14 archivos de enums son independientes. Este orden topológico enumera los 36 archivos `.pgsql` una sola vez. Antes de ejecutar `tables/user/users.pgsql`, ejecutar `CREATE EXTENSION IF NOT EXISTS pgcrypto;`: esa extensión no tiene archivo modular propio y su sentencia también aparece dentro de `users.pgsql`.
-
-1. `enums/enum_category.pgsql`
-2. `enums/enum_numeric_size.pgsql`
-3. `enums/enum_payment_method.pgsql`
-4. `enums/enum_payment_status.pgsql`
-5. `enums/enum_return_reason.pgsql`
-6. `enums/enum_return_resolution.pgsql`
-7. `enums/enum_return_status.pgsql`
-8. `enums/enum_row_status.pgsql`
-9. `enums/enum_sale_status.pgsql`
-10. `enums/enum_shipping_method.pgsql`
-11. `enums/enum_target_gender.pgsql`
-12. `enums/enum_user_role.pgsql`
-13. `enums/fiscal_receipt_type.pgsql`
-14. `enums/tax_id_type.pgsql`
-15. `functions/update_updated_at_column.pgsql`
-
-**Extensión, antes del archivo 18:** `CREATE EXTENSION IF NOT EXISTS pgcrypto;` (sentencia SQL incluida en `tables/user/users.pgsql`; no es un archivo adicional).
-
-16. `tables/product/color.pgsql`
-17. `tables/product/product.pgsql`
-18. `tables/user/users.pgsql`
-19. `tables/product/variant.pgsql`
-20. `tables/product/image.pgsql`
-21. `tables/user/user_session.pgsql`
-22. `tables/user/user_security_tokens.pgsql`
-23. `tables/user/user_login_log.pgsql`
-24. `tables/user/users_jn.pgsql`
-25. `tables/sale/sale.pgsql`
-26. `tables/sale/shipping_zone.pgsql`
-27. `tables/sale/cart_item.pgsql`
-28. `tables/sale/sale_item.pgsql`
-29. `tables/sale/sale_return.pgsql`
-30. `tables/sale/sale_jn.pgsql`
-31. `tables/sale/sale_return_item.pgsql`
-32. `tables/sale/sale_return_jn.pgsql`
-33. `tables/sale/fiscal_receipt.pgsql`
-34. `tables/user/purge_expired_sessions_and_logs.pgsql`
-35. `views/public/product/v_public_product_catalog.pgsql`
-36. `views/public/variant/v_public_product_variants.pgsql`
+Los dumps se generaron desde PostgreSQL 17.11 con cliente `pg_dump` 18.6. Para nuevas instalaciones se recomiendan los instaladores separados de la sección anterior; el respaldo histórico puede contener una versión anterior del esquema y de los datos.
 
 ### Insertar manualmente un usuario con hash BCrypt
 
@@ -370,7 +324,7 @@ INSERT INTO users (
 RETURNING user_id, user_email, user_role;
 ```
 
-El UUID, estado, fechas y demás columnas con defaults se generan automáticamente. Usar una contraseña de prueba apropiada al entorno; no conservar contraseñas de demostración en producción. Si `pgcrypto` ya está habilitada, `CREATE EXTENSION IF NOT EXISTS` no la vuelve a crear.
+El UUID v7, estado, fechas y demás columnas con defaults se generan automáticamente. Usar una contraseña de prueba apropiada al entorno; no conservar contraseñas de demostración en producción. Si `pgcrypto` ya está habilitada, `CREATE EXTENSION IF NOT EXISTS` no la vuelve a crear.
 
 ### Insertar encadenadamente catálogo y zona de envío
 

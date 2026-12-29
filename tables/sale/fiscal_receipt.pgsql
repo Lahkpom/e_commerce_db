@@ -1,5 +1,5 @@
 CREATE TABLE fiscal_receipt (
-    fiscal_receipt_id   UUID                PRIMARY KEY DEFAULT gen_random_uuid(),
+    fiscal_receipt_id   UUID                PRIMARY KEY DEFAULT uuidv7(),
     sale_id             UUID                NOT NULL REFERENCES sale(sale_id),
     return_id           UUID                REFERENCES sale_return(return_id),
     receipt_type        fiscal_receipt_type NOT NULL,

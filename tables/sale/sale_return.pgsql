@@ -2,7 +2,7 @@
 -- TABLA: sale_return (Cabecera del expediente de devolución/cambio)
 -- =============================================================================
 CREATE TABLE sale_return (
-    return_id                   UUID                    PRIMARY KEY DEFAULT gen_random_uuid(),
+    return_id                   UUID                    PRIMARY KEY DEFAULT uuidv7(),
     sale_id                     UUID                    NOT NULL REFERENCES sale(sale_id) ON DELETE RESTRICT,
     tracking_token              UUID                    NOT NULL DEFAULT gen_random_uuid(),
     

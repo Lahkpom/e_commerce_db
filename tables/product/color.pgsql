@@ -26,19 +26,3 @@ COMMENT ON TABLE color               IS 'Tabla para almacenar los colores en có
 COMMENT ON COLUMN color.color_name   IS 'Nombre del color';
 COMMENT ON COLUMN color.color_desc   IS 'Si quiere agregar alguna descripción llamativa';
 COMMENT ON COLUMN color.color_code   IS 'El color_code se debe guardar en hexadecimal y en mayúsculas. Solo puede ser en su versión de 6 caracteres';
--- ########################################################################################
-INSERT INTO color (color_name, color_desc, color_code) VALUES 
-    ('Negro'   , 'black'        , '#000000'),
-    ('Rosa'    , 'pink'         , '#FFC0CB'),
-    ('Beige'   , 'beige'        , '#F5F5DC'),
-    ('Blanco'  , 'white'        , '#FFFFFF'),
-    ('Fuxia'   , 'fuchsia'      , '#FF00FF'),
-    ('Marrón'  , 'brown'        , '#A52A2A'),
-    ('Camel'   , 'camel'        , '#C19A6B'),
-    ('Azul'    , 'blue'         , '#0000FF'),
-    ('Suela'   , 'saddlebrown'  , '#8B4513'),
-    ('Verde'   , 'green'        , '#008000'),
-    ('Amarillo', 'yellow'       , '#FFFF00'),
-    ('Naranja' , 'orange'       , '#FFA500'),
-    ('Violeta' , 'violet'       , '#EE82EE'),
-    ('Lila'    , 'lilac'        , '#C8A2C8');

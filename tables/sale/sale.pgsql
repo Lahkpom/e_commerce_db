@@ -1,5 +1,5 @@
 CREATE TABLE sale (
-    sale_id                 UUID                PRIMARY KEY DEFAULT gen_random_uuid(),
+    sale_id                 UUID                PRIMARY KEY DEFAULT uuidv7(),
     user_id                 UUID                NULL REFERENCES users(user_id) ON DELETE SET NULL,
     tracking_token          UUID                NOT NULL DEFAULT gen_random_uuid(),
     

@@ -1,5 +1,5 @@
 CREATE TABLE product (
-    product_id          UUID                PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id          UUID                PRIMARY KEY DEFAULT uuidv7(),
     product_category    enum_category       NOT NULL,
     target_gender       enum_target_gender  NOT NULL,
     product_name        VARCHAR(255)        NOT NULL,

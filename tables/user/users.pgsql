@@ -1,5 +1,5 @@
 CREATE TABLE users (
-    user_id                 UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id                 UUID            PRIMARY KEY DEFAULT uuidv7(),
     user_role               enum_user_role  NOT NULL DEFAULT 'CUSTOMER',
     user_password           VARCHAR(255)    NOT NULL,
     user_name               VARCHAR(255)    NOT NULL,
@@ -44,30 +44,3 @@ COMMENT ON COLUMN users.failed_login_attempts   IS 'Contador de intentos fallido
 COMMENT ON COLUMN users.locked_until            IS 'Bloqueo temporal por exceso de intentos fallidos.';
 COMMENT ON COLUMN users.last_login_at           IS 'Último acceso con éxito.';
 COMMENT ON COLUMN users.must_change_password    IS 'Indica si el usuario debe cambiar su contraseña antes de continuar.';
--- ########################################################################################
--- ########################################################################################
--- SCRIPT PARA GENERAR USUARIOS ADMINISTRADORES
--- ########################################################################################
--- ########################################################################################
--- 1. Habilitar la extensión (en Supabase ya suele venir activa)
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
--- 2. Insertar el administrador con su contraseña hasheada al vuelo
-INSERT INTO users (
-    user_id,
-    user_name,
-    user_email,
-    user_password,
-    user_role,
-    row_status,
-    is_email_verified,
-    must_change_password
-) VALUES (
-    gen_random_uuid(),
-    'NOMBRE',
-    'admin@admin.com',
-    crypt('MiClaveSegura123!', gen_salt('bf', 10)), -- Genera hash BCrypt estándar con costo 10
-    'ADMIN',
-    'ACTIVE',
-    TRUE,
-    TRUE -- Obliga al usuario a cambiar la contraseña al primer login
-);
